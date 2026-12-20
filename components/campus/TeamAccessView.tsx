@@ -202,7 +202,7 @@ export function TeamAccessView() {
   const handleDeletePerson = async (person: AdminUserRecord) => {
     if (
       !window.confirm(
-        `Delete ${person.name} (${person.email})? This permanently removes their campus profile. Accounts with complaints must be cleaned up first.`
+        `Delete ${person.name} (${person.email})? This permanently removes their campus profile AND all complaints they submitted (including photos, updates and logs). This cannot be undone.`
       )
     ) {
       return;

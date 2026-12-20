@@ -1,7 +1,13 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { getServerAppConfig } from '@/config/app.config';
 import { getDb } from '@/db';
-import { complaints, users, type UserRow } from '@/db/schema';
+import {
+  complaintAttachments,
+  complaints,
+  users,
+  type UserRow,
+} from '@/db/schema';
+import { deleteBlobsByPathname } from '@/lib/server/storage/vercel-blob';
 import { resolveNotificationEmails } from '@/lib/domain/formatters';
 import type { ProvisionStaffFormValues } from '@/lib/domain/schemas';
 import type {
@@ -522,9 +528,9 @@ export async function updateAdminUserRecord(
 export async function deleteAdminUserRecord(
   actor: UserProfile,
   targetUid: string
-): Promise<void> {
+): Promise<{ deletedComplaints: number }> {
   const db = getDb();
-  await db.transaction(async (tx) => {
+  const { pathnames, deletedComplaints } = await db.transaction(async (tx) => {
     const [target] = await tx
       .select()
       .from(users)
@@ -557,18 +563,30 @@ export async function deleteAdminUserRecord(
         );
       }
     }
-    const [owned] = await tx
-      .select({ count: sql<number>`count(*)::int` })
+
+    const ownedComplaints = await tx
+      .select({ id: complaints.id })
       .from(complaints)
       .where(eq(complaints.userId, target.uid));
-    if ((owned?.count ?? 0) > 0) {
-      throw new AdminGuardError(
-        `This account has ${owned.count} complaint(s). Delete their complaints first (Cleanup -> Delete All Complaints).`,
-        409
-      );
+    const ownedIds = ownedComplaints.map((row) => row.id);
+    let ownedPathnames: string[] = [];
+    if (ownedIds.length > 0) {
+      const attachmentRows = await tx
+        .select({ pathname: complaintAttachments.pathname })
+        .from(complaintAttachments)
+        .where(inArray(complaintAttachments.complaintId, ownedIds));
+      ownedPathnames = attachmentRows
+        .map((row) => row.pathname)
+        .filter((pathname): pathname is string => Boolean(pathname));
+      await tx.delete(complaints).where(inArray(complaints.id, ownedIds));
     }
+
     await tx.delete(users).where(eq(users.id, target.id));
+    return { pathnames: ownedPathnames, deletedComplaints: ownedIds.length };
   });
+
+  await deleteBlobsByPathname(pathnames);
+  return { deletedComplaints };
 }
 
 export async function updateUserRoleRecord(
