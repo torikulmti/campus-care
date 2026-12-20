@@ -4,7 +4,7 @@ import {
   MAX_ATTACHMENTS_PER_COMPLAINT,
 } from '../domain/schemas';
 
-const MAX_RAW_FILE_BYTES = 5 * 1024 * 1024; // 5 MB raw upload cap
+const MAX_RAW_FILE_BYTES = 25 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 /**
@@ -94,7 +94,7 @@ export async function processEvidenceFile(
 
   if (file.size > MAX_RAW_FILE_BYTES) {
     throw new Error(
-      `"${file.name}" exceeds the 5 MB upload limit. Choose a smaller photo.`
+      `"${file.name}" exceeds the 25 MB upload limit. Choose a smaller photo.`
     );
   }
 
@@ -140,19 +140,21 @@ export async function processEvidenceFile(
     outputDataUrl = canvas.toDataURL('image/jpeg', quality);
   }
 
-  // Fallback scale-down if still oversized
-  if (outputDataUrl.length > MAX_ATTACHMENT_DATA_URL_CHARS) {
-    canvas.width = Math.max(1, Math.round(targetWidth * 0.65));
-    canvas.height = Math.max(1, Math.round(targetHeight * 0.65));
+  while (
+    outputDataUrl.length > MAX_ATTACHMENT_DATA_URL_CHARS &&
+    canvas.width > 64 &&
+    canvas.height > 64
+  ) {
+    canvas.width = Math.max(1, Math.round(canvas.width * 0.75));
+    canvas.height = Math.max(1, Math.round(canvas.height * 0.75));
     const smallCtx = canvas.getContext('2d');
-    if (smallCtx) {
-      smallCtx.fillStyle = '#FFFFFF';
-      smallCtx.fillRect(0, 0, canvas.width, canvas.height);
-      smallCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      outputDataUrl = canvas.toDataURL('image/jpeg', 0.62);
-      targetWidth = canvas.width;
-      targetHeight = canvas.height;
-    }
+    if (!smallCtx) break;
+    smallCtx.fillStyle = '#FFFFFF';
+    smallCtx.fillRect(0, 0, canvas.width, canvas.height);
+    smallCtx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    outputDataUrl = canvas.toDataURL('image/jpeg', 0.62);
+    targetWidth = canvas.width;
+    targetHeight = canvas.height;
   }
 
   if (outputDataUrl.length > MAX_ATTACHMENT_DATA_URL_CHARS) {
