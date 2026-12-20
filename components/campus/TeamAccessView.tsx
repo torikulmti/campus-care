@@ -666,7 +666,7 @@ export function TeamAccessView() {
               </h2>
               <p className="max-w-2xl text-xs text-muted-foreground">
                 Restore the demo dataset or wipe out test accounts and
-                complaints. Admin accounts are never deleted by these actions.
+                complaints. Your account and bootstrap admins are always kept.
                 Cleanup cannot be undone.
               </p>
             </div>
@@ -706,8 +706,8 @@ export function TeamAccessView() {
                 Wipe Test Data
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Delete ALL complaints (with photos, updates and logs) and ALL
-                student &amp; staff accounts. Admin accounts stay.
+                Delete ALL complaints and ALL non-bootstrap accounts (students,
+                staff, test admins). Your account and bootstrap admins stay.
               </p>
               <Button
                 type="button"
@@ -719,7 +719,7 @@ export function TeamAccessView() {
                   handleCleanup(
                     'wipe-test-data',
                     'Wipe test data',
-                    'This deletes every complaint and every student/staff account. Admin accounts are kept.'
+                    'This deletes every complaint and every non-bootstrap account except your own. Your account and bootstrap admins are kept.'
                   )
                 }
               >

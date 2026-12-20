@@ -1,4 +1,4 @@
-import { and, inArray, ne } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { getServerAppConfig } from '@/config/app.config';
 import { getDb } from '@/db';
 import { complaintAttachments, complaints, users } from '@/db/schema';
@@ -89,12 +89,13 @@ export async function runAdminCleanup(
 
   if (scope === 'non-admin-users' || scope === 'wipe-test-data') {
     const { auth } = getServerAppConfig();
+    const onlyNonAdmins = scope === 'non-admin-users';
     const allUsers = await db
       .select({ uid: users.uid, email: users.email, role: users.role })
       .from(users);
     const candidates = allUsers.filter(
       (row) =>
-        row.role !== 'admin' &&
+        (!onlyNonAdmins || row.role !== 'admin') &&
         row.uid !== options.actorUid &&
         !auth.adminBootstrapEmails.includes(row.email.toLowerCase())
     );
@@ -113,7 +114,7 @@ export async function runAdminCleanup(
     if (deletableUids.length > 0) {
       const deletedUsers = await db
         .delete(users)
-        .where(and(ne(users.role, 'admin'), inArray(users.uid, deletableUids)))
+        .where(inArray(users.uid, deletableUids))
         .returning({ uid: users.uid });
       result.deletedUsers += deletedUsers.length;
     }
