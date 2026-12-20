@@ -20,7 +20,10 @@ import type {
   UserProfile,
   UserRole,
 } from '../domain/types';
+import type { AdminCleanupScope } from '../domain/constants';
 import type {
+  AdminCleanupResult,
+  AdminSeedResult,
   AdminUserRecord,
   AssignComplaintInput,
   CreateComplaintInput,
@@ -80,6 +83,9 @@ interface CampusDataContextValue {
     isActive: boolean
   ) => Promise<AdminUserRecord>;
   resendStaffInvite: (uid: string) => Promise<void>;
+  deleteAdminUser: (uid: string) => Promise<void>;
+  runAdminCleanup: (scope: AdminCleanupScope) => Promise<AdminCleanupResult>;
+  seedDemoData: () => Promise<AdminSeedResult>;
   loadComplaintUpdates: (complaintId: string) => Promise<ComplaintUpdate[]>;
   loadComplaintNotificationLogs: (
     complaintId: string
@@ -551,6 +557,42 @@ export function CampusDataProvider({
     [requireAdminPort]
   );
 
+  const refreshAdminDirectory = useCallback(async () => {
+    if (user?.role !== 'admin') return;
+    try {
+      const refreshed = await activePlugin.complaints.listStaffDirectory(user);
+      setStaffDirectory(refreshed);
+    } catch {
+      setStaffDirectory([]);
+    }
+  }, [activePlugin, user]);
+
+  const deleteAdminUser = useCallback(
+    async (uid: string) => {
+      await requireAdminPort().deleteUser(uid);
+      setReloadNonce((n) => n + 1);
+      await refreshAdminDirectory();
+    },
+    [requireAdminPort, refreshAdminDirectory]
+  );
+
+  const runAdminCleanup = useCallback(
+    async (scope: AdminCleanupScope) => {
+      const result = await requireAdminPort().runCleanup(scope);
+      setReloadNonce((n) => n + 1);
+      await refreshAdminDirectory();
+      return result;
+    },
+    [requireAdminPort, refreshAdminDirectory]
+  );
+
+  const seedDemoData = useCallback(async () => {
+    const result = await requireAdminPort().seedDemoData();
+    setReloadNonce((n) => n + 1);
+    await refreshAdminDirectory();
+    return result;
+  }, [requireAdminPort, refreshAdminDirectory]);
+
   const retryLoad = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
@@ -588,6 +630,9 @@ export function CampusDataProvider({
       updateAdminUserRole,
       setAdminUserActive,
       resendStaffInvite,
+      deleteAdminUser,
+      runAdminCleanup,
+      seedDemoData,
       loadComplaintUpdates,
       loadComplaintNotificationLogs,
       retryLoad,
@@ -624,6 +669,9 @@ export function CampusDataProvider({
       updateAdminUserRole,
       setAdminUserActive,
       resendStaffInvite,
+      deleteAdminUser,
+      runAdminCleanup,
+      seedDemoData,
       loadComplaintUpdates,
       loadComplaintNotificationLogs,
       retryLoad,

@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { getServerAppConfig } from '@/config/app.config';
 import { getDb } from '@/db';
-import { users, type UserRow } from '@/db/schema';
+import { complaints, users, type UserRow } from '@/db/schema';
 import { resolveNotificationEmails } from '@/lib/domain/formatters';
 import type { ProvisionStaffFormValues } from '@/lib/domain/schemas';
 import type {
@@ -420,6 +420,8 @@ function toAdminUserRecord(row: UserRow): AdminUserRecord {
     isBootstrapAdmin: auth.adminBootstrapEmails.includes(
       row.email.toLowerCase()
     ),
+    isDemoSeed:
+      row.uid.startsWith('demo-') || isSyntheticDemoEmail(row.email),
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -515,6 +517,58 @@ export async function updateAdminUserRecord(
     return row;
   });
   return toAdminUserRecord(updated);
+}
+
+export async function deleteAdminUserRecord(
+  actor: UserProfile,
+  targetUid: string
+): Promise<void> {
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    const [target] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.uid, targetUid))
+      .limit(1)
+      .for('update');
+    if (!target) {
+      throw new AdminGuardError('User not found.', 404);
+    }
+    if (actor.uid === target.uid) {
+      throw new AdminGuardError('You cannot delete your own account.', 400);
+    }
+    const { auth } = getServerAppConfig();
+    if (auth.adminBootstrapEmails.includes(target.email.toLowerCase())) {
+      throw new AdminGuardError(
+        'Bootstrap administrators are managed via ADMIN_BOOTSTRAP_EMAILS and cannot be deleted here.',
+        403
+      );
+    }
+    if (target.role === 'admin') {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(727272)`);
+      const activeAdmins = await tx
+        .select({ uid: users.uid })
+        .from(users)
+        .where(and(eq(users.role, 'admin'), eq(users.isActive, true)));
+      if (activeAdmins.length <= 1) {
+        throw new AdminGuardError(
+          'Cannot delete the last active administrator.',
+          400
+        );
+      }
+    }
+    const [owned] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(complaints)
+      .where(eq(complaints.userId, target.uid));
+    if ((owned?.count ?? 0) > 0) {
+      throw new AdminGuardError(
+        `This account has ${owned.count} complaint(s). Delete their complaints first (Cleanup -> Delete All Complaints).`,
+        409
+      );
+    }
+    await tx.delete(users).where(eq(users.id, target.id));
+  });
 }
 
 export async function updateUserRoleRecord(

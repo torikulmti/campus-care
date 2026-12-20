@@ -174,7 +174,7 @@ export function AttachmentUploader({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={item.dataUrl}
+                src={item.url ?? item.dataUrl}
                 alt={`Evidence preview: ${item.name}`}
                 className="h-28 w-full object-cover"
               />

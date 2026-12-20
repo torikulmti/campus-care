@@ -47,3 +47,12 @@ export const NOTIFICATION_EVENTS = [
   'VERIFIED_RESOLVED',
   'REOPENED',
 ] as const;
+
+export const ADMIN_CLEANUP_SCOPES = [
+  'demo-seed',
+  'all-complaints',
+  'non-admin-users',
+  'wipe-test-data',
+] as const;
+
+export type AdminCleanupScope = (typeof ADMIN_CLEANUP_SCOPES)[number];

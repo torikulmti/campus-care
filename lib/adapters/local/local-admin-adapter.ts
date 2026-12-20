@@ -94,5 +94,23 @@ export function createLocalAdminAdapter(): AdminManagementPort {
         'Invitation emails are sent by the live backend, not in demo mode.'
       );
     },
+
+    async deleteUser() {
+      throw new Error(
+        'Account deletion is available in the live backend, not in demo mode.'
+      );
+    },
+
+    async runCleanup() {
+      throw new Error(
+        'Data cleanup is available in the live backend, not in demo mode.'
+      );
+    },
+
+    async seedDemoData() {
+      throw new Error(
+        'Demo seeding is available in the live backend, not in demo mode.'
+      );
+    },
   };
 }

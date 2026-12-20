@@ -20,6 +20,7 @@ export {
 } from './schemas/complaint.schema';
 
 export {
+  adminCleanupSchema,
   adminUpdateUserSchema,
   loginCredentialsSchema,
   notificationChannelSchema,
@@ -29,6 +30,7 @@ export {
   resetPasswordSchema,
   sessionSyncPayloadSchema,
   updateProfileSchema,
+  type AdminCleanupInput,
   type AdminUpdateUserInput,
   type LoginCredentialsFormValues,
   type LoginCredentialsInput,

@@ -293,9 +293,25 @@ export function SubmitComplaintView() {
 
   const onSubmit = async (values: CreateComplaintFormValues) => {
     try {
+      const readyAttachments = attachments.flatMap((att) =>
+        att.dataUrl
+          ? [
+              {
+                id: att.id,
+                name: att.name,
+                mimeType: att.mimeType,
+                sizeKb: att.sizeKb,
+                width: att.width,
+                height: att.height,
+                dataUrl: att.dataUrl,
+              },
+            ]
+          : []
+      );
       const created = await submitComplaint({
         ...values,
-        attachments: attachments.length > 0 ? attachments : undefined,
+        attachments:
+          readyAttachments.length > 0 ? readyAttachments : undefined,
       });
       try {
         sessionStorage.removeItem('complaint-draft-v1');

@@ -3,14 +3,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Crown,
+  Database,
   Loader2,
   MailPlus,
+  RotateCcw,
   Search,
   ShieldCheck,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CAMPUS_CATEGORIES } from '@/lib/domain/complaints';
+import type { AdminCleanupScope } from '@/lib/domain/constants';
 import { provisionStaffSchema } from '@/lib/domain/schemas';
 import type { ComplaintCategory, UserRole } from '@/lib/domain/types';
 import type { AdminUserRecord } from '@/lib/ports/contracts';
@@ -77,6 +81,9 @@ export function TeamAccessView() {
     updateAdminUserRole,
     setAdminUserActive,
     resendStaffInvite,
+    deleteAdminUser,
+    runAdminCleanup,
+    seedDemoData,
   } = useCampusData();
   const isLive = activeProviderId === 'http';
   const [people, setPeople] = useState<AdminUserRecord[]>([]);
@@ -84,6 +91,9 @@ export function TeamAccessView() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [cleanupBusy, setCleanupBusy] = useState<
+    AdminCleanupScope | 'seed' | null
+  >(null);
 
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
@@ -186,6 +196,86 @@ export function TeamAccessView() {
       );
     } finally {
       setBusyUid(null);
+    }
+  };
+
+  const handleDeletePerson = async (person: AdminUserRecord) => {
+    if (
+      !window.confirm(
+        `Delete ${person.name} (${person.email})? This permanently removes their campus profile. Accounts with complaints must be cleaned up first.`
+      )
+    ) {
+      return;
+    }
+    setBusyUid(person.uid);
+    try {
+      await deleteAdminUser(person.uid);
+      toast.success(`${person.name} deleted.`);
+      await reload();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : 'Account deletion failed.'
+      );
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleSeedDemo = async () => {
+    if (
+      !window.confirm(
+        'Seed demo data? This restores the demo students, staff, admin, complaints and timeline updates. Existing records are kept.'
+      )
+    ) {
+      return;
+    }
+    setCleanupBusy('seed');
+    try {
+      const result = await seedDemoData();
+      const skippedNote =
+        result.skippedUsers > 0 || result.skippedComplaints > 0
+          ? ` Skipped ${result.skippedUsers} user(s) and ${result.skippedComplaints} complaint(s) due to existing email conflicts.`
+          : '';
+      toast.success(
+        `Demo data seeded: ${result.seededUsers} users, ${result.seededComplaints} complaints, ${result.seededUpdates} updates.${skippedNote}`
+      );
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Seeding failed.');
+    } finally {
+      setCleanupBusy(null);
+    }
+  };
+
+  const handleCleanup = async (
+    scope: AdminCleanupScope,
+    title: string,
+    detail: string
+  ) => {
+    if (!window.confirm(`${title}?\n\n${detail}\n\nThis cannot be undone.`)) {
+      return;
+    }
+    setCleanupBusy(scope);
+    try {
+      const result = await runAdminCleanup(scope);
+      const parts = [
+        `${result.deletedComplaints} complaint(s)`,
+        `${result.deletedUsers} account(s)`,
+      ];
+      if (result.deletedBlobs > 0) {
+        parts.push(`${result.deletedBlobs} image(s)`);
+      }
+      if (result.skippedUsers > 0) {
+        parts.push(
+          `${result.skippedUsers} account(s) skipped (still have complaints)`
+        );
+      }
+      toast.success(`${title}: removed ${parts.join(', ')}.`);
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Cleanup failed.');
+    } finally {
+      setCleanupBusy(null);
     }
   };
 
@@ -306,6 +396,19 @@ export function TeamAccessView() {
               {person.isActive ? 'Deactivate' : 'Reactivate'}
             </Button>
           </>
+        )}
+        {!isSelf && !person.isBootstrapAdmin && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => handleDeletePerson(person)}
+            className="text-danger hover:text-danger"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Delete
+          </Button>
         )}
       </div>
     );
@@ -549,6 +652,193 @@ export function TeamAccessView() {
           </div>
         </form>
       </section>
+
+      {isLive && (
+        <section className="rounded-2xl border border-danger/30 bg-danger/5 p-5">
+          <div className="flex items-start gap-3">
+            <Database
+              className="mt-0.5 h-5 w-5 shrink-0 text-danger"
+              aria-hidden="true"
+            />
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold text-foreground">
+                Seed &amp; Cleanup Test Data
+              </h2>
+              <p className="max-w-2xl text-xs text-muted-foreground">
+                Restore the demo dataset or wipe out test accounts and
+                complaints. Admin accounts are never deleted by these actions.
+                Cleanup cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <p className="text-sm font-semibold text-foreground">
+                Seed Demo Data
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Restore demo students, staff, admin, complaints and timeline
+                updates. Safe to run repeatedly.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={cleanupBusy !== null}
+                onClick={handleSeedDemo}
+              >
+                {cleanupBusy === 'seed' ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Seed Demo Data
+              </Button>
+            </div>
+
+            <div className="rounded-xl border border-danger/30 bg-surface p-4">
+              <p className="text-sm font-semibold text-foreground">
+                Wipe Test Data
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Delete ALL complaints (with photos, updates and logs) and ALL
+                student &amp; staff accounts. Admin accounts stay.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 text-danger hover:text-danger"
+                disabled={cleanupBusy !== null}
+                onClick={() =>
+                  handleCleanup(
+                    'wipe-test-data',
+                    'Wipe test data',
+                    'This deletes every complaint and every student/staff account. Admin accounts are kept.'
+                  )
+                }
+              >
+                {cleanupBusy === 'wipe-test-data' ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Wipe Test Data
+              </Button>
+            </div>
+
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <p className="text-sm font-semibold text-foreground">
+                Remove Demo Seed Data
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Delete only the seeded demo users (demo-*) and seeded
+                complaints. Real accounts stay.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={cleanupBusy !== null}
+                onClick={() =>
+                  handleCleanup(
+                    'demo-seed',
+                    'Remove demo seed data',
+                    'This deletes only demo seed users and seeded complaints.'
+                  )
+                }
+              >
+                {cleanupBusy === 'demo-seed' ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Remove Demo Seed
+              </Button>
+            </div>
+
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <p className="text-sm font-semibold text-foreground">
+                Delete All Complaints
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Delete every complaint and its photos, updates and notification
+                logs. Accounts stay.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={cleanupBusy !== null}
+                onClick={() =>
+                  handleCleanup(
+                    'all-complaints',
+                    'Delete all complaints',
+                    'This deletes every complaint, attachment, timeline update and notification log.'
+                  )
+                }
+              >
+                {cleanupBusy === 'all-complaints' ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Delete All Complaints
+              </Button>
+            </div>
+
+            <div className="rounded-xl border border-border bg-surface p-4">
+              <p className="text-sm font-semibold text-foreground">
+                Delete Student &amp; Staff Accounts
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Delete every student and staff profile that has no complaints.
+                Admin accounts stay.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={cleanupBusy !== null}
+                onClick={() =>
+                  handleCleanup(
+                    'non-admin-users',
+                    'Delete student & staff accounts',
+                    'This deletes every student and staff profile that has no complaints.'
+                  )
+                }
+              >
+                {cleanupBusy === 'non-admin-users' ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Delete Non-Admin Accounts
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

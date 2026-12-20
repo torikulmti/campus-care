@@ -15,8 +15,11 @@ import type {
   StaffDirectoryMember,
   UserProfile,
 } from '../../domain/types';
+import type { AdminCleanupScope } from '../../domain/constants';
 import type {
+  AdminCleanupResult,
   AdminManagementPort,
+  AdminSeedResult,
   AdminUserRecord,
   AssignComplaintInput,
   AuthPort,
@@ -404,6 +407,24 @@ export function createHttpBackendPlugin(baseUrl: string): CampusBackendPlugin {
         `/api/admin/users/${encodeURIComponent(uid)}/resend-invite`,
         { method: 'POST' }
       );
+    },
+    async deleteUser(uid) {
+      await apiRequest(
+        baseUrl,
+        `/api/admin/users/${encodeURIComponent(uid)}`,
+        { method: 'DELETE' }
+      );
+    },
+    async runCleanup(scope: AdminCleanupScope) {
+      return apiRequest<AdminCleanupResult>(baseUrl, '/api/admin/cleanup', {
+        method: 'POST',
+        body: JSON.stringify({ scope }),
+      });
+    },
+    async seedDemoData() {
+      return apiRequest<AdminSeedResult>(baseUrl, '/api/admin/seed', {
+        method: 'POST',
+      });
     },
   };
 

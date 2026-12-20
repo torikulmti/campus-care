@@ -67,7 +67,9 @@ export const complaintAttachments = pgTable(
     sizeKb: integer('size_kb').notNull(),
     width: integer('width'),
     height: integer('height'),
-    dataUrl: text('data_url').notNull(),
+    dataUrl: text('data_url'),
+    url: text('url'),
+    pathname: text('pathname'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .notNull()
       .defaultNow(),

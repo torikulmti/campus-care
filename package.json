@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "bun db/seed.ts",
+    "db:cleanup": "bun db/cleanup.ts",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "@radix-ui/react-select": "^2.4.3",
     "@radix-ui/react-slot": "^1.5.2",
     "@radix-ui/react-tabs": "^1.2.3",
+    "@vercel/blob": "^3.0.0",
     "autoprefixer": "^10.7.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

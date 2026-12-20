@@ -56,7 +56,9 @@ export interface ComplaintAttachment {
   sizeKb: number;
   width?: number;
   height?: number;
-  dataUrl: string;
+  dataUrl?: string;
+  url?: string;
+  pathname?: string;
 }
 
 export interface Complaint {

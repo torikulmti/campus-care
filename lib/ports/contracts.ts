@@ -8,6 +8,7 @@ import type {
   UpdateProfileInput,
   VerifyComplaintInput,
 } from '../domain/schemas';
+import type { AdminCleanupScope } from '../domain/constants';
 import type {
   CategoryDefinition,
   Complaint,
@@ -150,11 +151,30 @@ export interface AdminUserRecord {
   createdAt: string;
 }
 
+export interface AdminCleanupResult {
+  scope: AdminCleanupScope;
+  deletedComplaints: number;
+  deletedUsers: number;
+  deletedBlobs: number;
+  skippedUsers: number;
+}
+
+export interface AdminSeedResult {
+  seededUsers: number;
+  seededComplaints: number;
+  seededUpdates: number;
+  skippedUsers: number;
+  skippedComplaints: number;
+}
+
 export interface AdminManagementPort {
   listUsers(): Promise<AdminUserRecord[]>;
   updateUserRole(uid: string, role: UserRole): Promise<AdminUserRecord>;
   setUserActive(uid: string, isActive: boolean): Promise<AdminUserRecord>;
   resendStaffInvite(uid: string): Promise<void>;
+  deleteUser(uid: string): Promise<void>;
+  runCleanup(scope: AdminCleanupScope): Promise<AdminCleanupResult>;
+  seedDemoData(): Promise<AdminSeedResult>;
 }
 
 export interface CampusBackendPlugin {

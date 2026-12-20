@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { NOTIFICATION_EMAIL_TARGETS } from '../constants';
+import {
+  ADMIN_CLEANUP_SCOPES,
+  NOTIFICATION_EMAIL_TARGETS,
+} from '../constants';
 import { complaintCategorySchema } from './complaint.schema';
 
 export const notificationChannelSchema = z.enum(NOTIFICATION_EMAIL_TARGETS);
@@ -137,7 +140,12 @@ export const adminUpdateUserSchema = z
     message: 'Provide a role or isActive value to update.',
   });
 
+export const adminCleanupSchema = z.object({
+  scope: z.enum(ADMIN_CLEANUP_SCOPES),
+});
+
 export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;
+export type AdminCleanupInput = z.infer<typeof adminCleanupSchema>;
 export type UpdateProfileInput = z.input<typeof updateProfileSchema>;
 export type LoginCredentialsInput = z.input<typeof loginCredentialsSchema>;
 export type RegisterStudentInput = z.input<typeof registerStudentPayloadSchema>;

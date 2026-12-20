@@ -13,6 +13,7 @@ import {
 import { generateReferenceCode } from '@/lib/domain/formatters';
 import { canUserAccessComplaint } from '@/lib/domain/rbac';
 import { isUniqueViolation } from '@/lib/server/errors';
+import { getSignedBlobUrl } from '@/lib/server/storage/vercel-blob';
 import type { VerifyComplaintFormValues } from '@/lib/domain/schemas';
 import type {
   Complaint,
@@ -45,8 +46,22 @@ function mapAttachmentRow(row: ComplaintAttachmentRow): ComplaintAttachment {
     sizeKb: row.sizeKb,
     width: row.width ?? undefined,
     height: row.height ?? undefined,
-    dataUrl: row.dataUrl,
+    dataUrl: row.dataUrl ?? undefined,
+    url: row.url ?? undefined,
+    pathname: row.pathname ?? undefined,
   };
+}
+
+async function withResolvedAttachmentUrls(
+  attachments: ComplaintAttachment[]
+): Promise<ComplaintAttachment[]> {
+  return Promise.all(
+    attachments.map(async (att) => {
+      if (!att.pathname) return att;
+      const signedUrl = await getSignedBlobUrl(att.pathname);
+      return { ...att, url: signedUrl ?? undefined };
+    })
+  );
 }
 
 function mapComplaintRow(
@@ -128,20 +143,32 @@ export async function listComplaintsForActor(
     attMap.set(att.complaintId, list);
   }
 
-  return rows.map((row) => mapComplaintRow(row, attMap.get(row.id)));
+  const resolvedEntries = await Promise.all(
+    [...attMap.entries()].map(
+      async ([complaintId, list]) =>
+        [complaintId, await withResolvedAttachmentUrls(list)] as const
+    )
+  );
+  const resolvedMap = new Map(resolvedEntries);
+
+  return rows.map((row) => mapComplaintRow(row, resolvedMap.get(row.id)));
 }
 
 export function validateComplaintAttachment(
   att: ComplaintAttachment
 ): ComplaintAttachment {
+  const dataUrl = att.dataUrl;
+  if (!dataUrl) {
+    throw new RepositoryHttpError('Evidence image data is missing.', 400);
+  }
   const prefix = `data:${att.mimeType};base64,`;
-  if (!att.dataUrl.startsWith(prefix)) {
+  if (!dataUrl.startsWith(prefix)) {
     throw new RepositoryHttpError(
       'Evidence image data does not match its declared type.',
       400
     );
   }
-  const b64 = att.dataUrl.slice(prefix.length);
+  const b64 = dataUrl.slice(prefix.length);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) {
     throw new RepositoryHttpError('Evidence image data is invalid.', 400);
   }
@@ -187,7 +214,7 @@ export async function createComplaintForStudent(
     const now = new Date();
 
     try {
-      return await db.transaction(async (tx) => {
+      const created = await db.transaction(async (tx) => {
         const [inserted] = await tx
           .insert(complaints)
           .values({
@@ -221,7 +248,9 @@ export async function createComplaintForStudent(
               sizeKb: att.sizeKb,
               width: att.width ?? null,
               height: att.height ?? null,
-              dataUrl: att.dataUrl,
+              dataUrl: att.url ? null : (att.dataUrl ?? null),
+              url: att.url ?? null,
+              pathname: att.pathname ?? null,
               createdAt: now,
             };
           });
@@ -248,6 +277,14 @@ export async function createComplaintForStudent(
 
         return mapComplaintRow(inserted, savedAttachments);
       });
+
+      if (!created.attachments || created.attachments.length === 0) {
+        return created;
+      }
+      return {
+        ...created,
+        attachments: await withResolvedAttachmentUrls(created.attachments),
+      };
     } catch (err) {
       if (isUniqueViolation(err) && attempt < maxAttempts - 1) {
         continue;

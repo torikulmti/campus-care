@@ -24,7 +24,10 @@ export function AttachmentGallery({ attachments }: AttachmentGalleryProps) {
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">
-        {attachments.map((att) => (
+        {attachments.map((att) => {
+          const src = att.url ?? att.dataUrl;
+          if (!src) return null;
+          return (
           <button
             key={att.id}
             type="button"
@@ -33,7 +36,7 @@ export function AttachmentGallery({ attachments }: AttachmentGalleryProps) {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={att.dataUrl}
+              src={src}
               alt={att.name}
               className="h-32 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
             />
@@ -52,7 +55,8 @@ export function AttachmentGallery({ attachments }: AttachmentGalleryProps) {
               />
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {selected && (
@@ -91,7 +95,7 @@ export function AttachmentGallery({ attachments }: AttachmentGalleryProps) {
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={selected.dataUrl}
+              src={selected.url ?? selected.dataUrl}
               alt={selected.name}
               className="max-h-[75vh] w-auto max-w-full object-contain"
             />

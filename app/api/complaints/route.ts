@@ -10,6 +10,10 @@ import {
   createComplaintForStudent,
   listComplaintsForActor,
 } from '@/lib/server/repositories/complaint.repository';
+import {
+  isBlobStorageConfigured,
+  uploadComplaintBlob,
+} from '@/lib/server/storage/vercel-blob';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +33,23 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = createComplaintSchema.parse(body);
 
-    const created = await createComplaintForStudent(parsed, actor);
+    let prepared = parsed;
+    if (
+      parsed.attachments &&
+      parsed.attachments.length > 0 &&
+      isBlobStorageConfigured()
+    ) {
+      const uploadScope = `cmp-${crypto.randomUUID()}`;
+      const uploadedAttachments = await Promise.all(
+        parsed.attachments.map(async (att) => {
+          const blob = await uploadComplaintBlob(att, uploadScope);
+          return { ...att, url: blob.url, pathname: blob.pathname };
+        })
+      );
+      prepared = { ...parsed, attachments: uploadedAttachments };
+    }
+
+    const created = await createComplaintForStudent(prepared, actor);
     const emailSummary = await dispatchSubmittedEmails(created).catch(
       (err) => {
         console.error(
