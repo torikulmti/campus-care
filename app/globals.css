@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-surface-muted: var(--bg-subtle);
+  --color-foreground: var(--text-primary);
+  --color-muted-foreground: var(--text-muted);
+  --color-border: var(--border-hairline);
+  --color-ring: var(--brand-primary);
+  --color-brand: var(--brand-primary-strong);
+  --color-brand-foreground: var(--brand-primary-foreground);
+  --color-brand-soft: var(--brand-tint);
+  --color-danger: var(--status-destructive);
+  --color-success: var(--status-resolved);
+  --color-warning: var(--status-pending);
+  --color-info: var(--status-progress);
+}
+
+:root {
+  --bg-canvas: #FAF9F7;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFDFB;
+  --bg-subtle: #F3EFEA;
+  --bg-hover: #EAE3DB;
+  --border-hairline: #E6DFD8;
+  --border-strong: #8F8073;
+
+  --text-primary: #1A1715;
+  --text-secondary: #524B45;
+  --text-muted: #6C635C;
+
+  --brand-primary: #F87941;
+  --brand-primary-strong: #C84B17;
+  --brand-primary-hover: #B23F10;
+  --brand-primary-foreground: #FFFFFF;
+  --brand-secondary: #F9B095;
+  --brand-tint: #FEF1EA;
+  --brand-tint-border: #FAD6C4;
+
+  --status-pending: #B45309;
+  --status-progress: #1D4ED8;
+  --status-resolved: #15803D;
+  --status-destructive: #B91C1C;
+  --status-destructive-bg: #FEF2F2;
+  --status-destructive-border: #FECACA;
+
+  --shadow-card: 0 1px 2px rgba(26, 23, 21, 0.04);
+  --shadow-overlay: 0 18px 40px -12px rgba(26, 23, 21, 0.16);
+}
+
+.dark {
+  --bg-canvas: #100F0E;
+  --bg-surface: #181614;
+  --bg-elevated: #201D1A;
+  --bg-subtle: #25221F;
+  --bg-hover: #2E2A26;
+  --border-hairline: #2F2B27;
+  --border-strong: #7D7264;
+
+  --text-primary: #F6F2ED;
+  --text-secondary: #C4BBB3;
+  --text-muted: #A39990;
+
+  --brand-primary: #F87941;
+  --brand-primary-strong: #F87941;
+  --brand-primary-hover: #FA8F5E;
+  --brand-primary-foreground: #18120F;
+  --brand-secondary: #F9B095;
+  --brand-tint: rgba(248, 121, 65, 0.15);
+  --brand-tint-border: rgba(248, 121, 65, 0.34);
+
+  --status-pending: #FBBF24;
+  --status-progress: #60A5FA;
+  --status-resolved: #4ADE80;
+  --status-destructive: #F87171;
+  --status-destructive-bg: rgba(185, 28, 28, 0.2);
+  --status-destructive-border: rgba(248, 113, 113, 0.38);
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-overlay: 0 24px 52px -12px rgba(0, 0, 0, 0.72);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-body), system-ui, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  .dark body {
+    letter-spacing: 0.01em;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+.font-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.brand-gradient {
+  background-image: linear-gradient(135deg, #F87941 0%, #F9B095 100%);
+}
+
+.auth-editorial-surface {
+  background-color: var(--bg-surface);
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(248, 121, 65, 0.14), transparent 48%),
+    radial-gradient(circle at 88% 82%, rgba(249, 176, 149, 0.18), transparent 52%);
+}
+
+.dark .auth-editorial-surface {
+  background-color: #151311;
+  background-image:
+    radial-gradient(circle at 14% 16%, rgba(248, 121, 65, 0.18), transparent 46%),
+    radial-gradient(circle at 86% 84%, rgba(249, 176, 149, 0.1), transparent 52%);
+}
+

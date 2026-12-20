@@ -1,0 +1,15 @@
+# Local development & Docker artifacts
+docker-compose.yml
+.env
+.env.*
+!.env.example
+
+# Test & internal planning docs
+**/*.test.ts
+**/*.test.tsx
+design.md
+security_spec.md
+ENGINEERING.md
+.next
+node_modules
+tsconfig.tsbuildinfo
